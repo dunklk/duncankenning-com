@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Claude API Debug Test</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; }
+        .container { max-width: 800px; margin: 0 auto; }
+        .result { padding: 15px; margin: 10px 0; border-radius: 5px; }
+        .success { background: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+        .error { background: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+        .info { background: #d1ecf1; color: #0c5460; border: 1px solid #bee5eb; }
+        input, button { padding: 10px; margin: 5px; }
+        input[type="password"] { width: 400px; }
+        pre { background: #f8f9fa; padding: 10px; border-radius: 5px; overflow-x: auto; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Claude API Debug Test</h1>
+        
+        <div class="info result">
+            <h3>Step 1: Enter Your Claude API Key</h3>
+            <p>Format should be: <code>sk-ant-api03-...</code> (starts with sk-ant)</p>
+            <input type="password" id="apiKey" placeholder="sk-ant-api03-...">
+            <button onclick="validateKey()">Validate Key Format</button>
+        </div>
+
+        <div id="keyValidation"></div>
+
+        <div class="info result">
+            <h3>Step 2: Test Basic Connection</h3>
+            <button onclick="testConnection()">Test API Connection</button>
+        </div>
+
+        <div id="connectionResult"></div>
+
+        <div class="info result">
+            <h3>Step 3: Test Simple Request</h3>
+            <button onclick="testSimpleRequest()">Send Test Message</button>
+        </div>
+
+        <div id="requestResult"></div>
+    </div>
+
+    <script>
+        function validateKey() {
+            const key = document.getElementById('apiKey').value.trim();
+            const result = document.getElementById('keyValidation');
+            
+            if (!key) {
+                result.innerHTML = '<div class="error result">❌ No API key entered</div>';
+                return false;
+            }
+            
+            if (!key.startsWith('sk-ant-')) {
+                result.innerHTML = '<div class="error result">❌ Invalid format. Claude API keys start with "sk-ant-"</div>';
+                return false;
+            }
+            
+            if (key.length < 20) {
+                result.innerHTML = '<div class="error result">❌ Key too short. Check for missing characters.</div>';
+                return false;
+            }
+            
+            result.innerHTML = '<div class="success result">✅ Key format looks correct</div>';
+            return true;
+        }
+
+        async function testConnection() {
+            if (!validateKey()) return;
+            
+            const key = document.getElementById('apiKey').value.trim();
+            const result = document.getElementById('connectionResult');
+            
+            result.innerHTML = '<div class="info result">🔄 Testing connection via proxy...</div>';
+            
+            try {
+                // Test with proxy method
+                const response = await fetch('/claude-proxy.php', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-API-Key': key
+                    },
+                    body: JSON.stringify({
+                        messages: [{
+                            role: 'user',
+                            content: 'Hello'
+                        }]
+                    })
+                });
+
+                console.log('Proxy response status:', response.status);
+                console.log('Proxy response headers:', [...response.headers.entries()]);
+
+                if (response.ok) {
+                    const data = await response.json();
+                    result.innerHTML = `
+                        <div class="success result">
+                            ✅ Proxy connection successful!
+                            <pre>Status: ${response.status}
+Response: ${JSON.stringify(data, null, 2)}</pre>
+                        </div>
+                    `;
+                } else {
+                    const errorText = await response.text();
+                    result.innerHTML = `
+                        <div class="error result">
+                            ❌ Proxy Error
+                            <pre>Status: ${response.status}
+Error: ${errorText}</pre>
+                        </div>
+                    `;
+                }
+
+            } catch (error) {
+                console.error('Full proxy error:', error);
+                result.innerHTML = `
+                    <div class="error result">
+                        ❌ Proxy connection failed
+                        <pre>Error: ${error.message}
+Error type: ${error.name}
+Stack: ${error.stack}</pre>
+                    </div>
+                `;
+            }
+        }
+
+        async function testSimpleRequest() {
+            if (!validateKey()) return;
+            
+            const key = document.getElementById('apiKey').value.trim();
+            const result = document.getElementById('requestResult');
+            
+            result.innerHTML = '<div class="info result">🔄 Testing grouping request via proxy...</div>';
+            
+            try {
+                const response = await fetch('/claude-proxy.php', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-API-Key': key
+                    },
+                    body: JSON.stringify({
+                        messages: [{
+                            role: 'user',
+                            content: `Group these 3 keywords: "outdoor table cover", "patio furniture protection", "grill cover". Return JSON array with groups.`
+                        }]
+                    })
+                });
+
+                if (response.ok) {
+                    const data = await response.json();
+                    result.innerHTML = `
+                        <div class="success result">
+                            ✅ Proxy grouping test successful!
+                            <pre>${JSON.stringify(data, null, 2)}</pre>
+                        </div>
+                    `;
+                } else {
+                    const errorText = await response.text();
+                    result.innerHTML = `
+                        <div class="error result">
+                            ❌ Proxy grouping test failed
+                            <pre>Status: ${response.status}
+Error: ${errorText}</pre>
+                        </div>
+                    `;
+                }
+
+            } catch (error) {
+                result.innerHTML = `
+                    <div class="error result">
+                        ❌ Proxy request failed
+                        <pre>Error: ${error.message}</pre>
+                    </div>
+                `;
+            }
+        }
+    </script>
+</body>
+</html>
